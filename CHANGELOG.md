@@ -6,6 +6,22 @@ compiler versions it builds with.
 
 ## Unreleased
 
+### Requirements
+
+- Needs grav 1.24.0-beta.8 or later, for variadic methods.
+
+### Added
+
+- `tag::<T>("a", "b")` puts T in several groups at once.
+- `bench/container.grav`: benchmarks.
+
+### Changed
+
+- `scope()` no longer copies the root's eleven shared references: about 3 times as fast,
+  also with several threads making scopes at once (each reference counted up and down on a
+  counter they all share). Classes without constructor parameters are built without
+  an extra array.
+
 ## 0.2.1 (2026-12-09)
 
 - Needs grav 1.15.0 or later: with 1.14, the standard library's `Pool` and
