@@ -183,3 +183,14 @@ test "a singleton is made exactly once however many threads ask at once" {
     for (x in first) { if (x != first[0]) { same = false; } }
     assertEq(same, true);
 }
+
+test "tag: several groups at once; a scope sees what the root binds later" {
+    let c = base()
+    c.tag::<Clock>("a", "b").tag::<Store>("b")
+    assertEq("${c.tagged("a").size()} ${c.tagged("b").size()} ${c.tagged("c").size()}", "1 2 0")
+    let s = c.scope()
+    c.instance::<Port>(new Port(80))                                  // (bound after the scope was made)
+    s.bind::<Counter>(fn(c: Container) -> Counter { return new Counter() })   // (a scope's bind is the root's)
+    assertEq("${s.make::<Port>().n} ${s.has::<Port>()} ${c.bound::<Counter>()} ${s.tagged("b").size()}", "80 true true 2")
+    assertEq(s.call(new Greeter(), "greet", ["bo", 2]) as string, "hi bo x2 at 1000")
+}
