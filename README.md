@@ -47,7 +47,8 @@ remembered, so the next build does no reflection lookups.
 - **Extenders:** `c.extend::<Cache>(fn(cache: Cache, c: Container) -> Cache { return new LoggingCache(cache) })`
   wraps or replaces every `Cache` made.
 - **Resolving hooks:** `c.resolving::<Model>(f)` sees each one as it is made.
-- **Tags:** `c.tag::<CsvExporter>("exporters")`, then `c.tagged("exporters")`.
+- **Tags:** `c.tag::<CsvExporter>("exporters")` (or several groups at once:
+  `tag::<CsvExporter>("exporters", "reports")`), then `c.tagged("exporters")`.
 - **Method injection:** `c.call(controller, "show", [routeId])` calls a
   method with its class-typed parameters resolved and the others taken in
   order from the list (how controllers get both services and route values).
