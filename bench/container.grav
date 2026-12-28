@@ -1,0 +1,51 @@
+// grav bench bench/container.grav — what a request asks of the container: a scope of
+// its own, services by lifetime, wired classes, and a controller action's call.
+import "std"
+import "../src/container.grav"
+use apogee.*
+
+interface Clock { fn now() -> long }
+class FixedClock implements Clock { fn now() -> long { return 1000 } }
+class Repo { public n: int = 1 }
+@Service class Users {
+    public clock: Clock  public repo: Repo
+    constructor(clock: Clock, repo: Repo) { self.clock = clock; self.repo = repo }
+}
+class RequestLike { public id: int = 1 }
+@Controller class Home {
+    private users: Users
+    constructor(users: Users) { self.users = users }
+    fn show(req: RequestLike, id: string) -> string { return id }
+}
+class B {
+    static n: long = 0
+    static root: Container = B.make()
+    static scope: Container = B.root.scope()
+    static extra: Array<any> = ["7"]
+    static fn make() -> Container {
+        let c = new Container()
+        c.singletonClass::<Clock, FixedClock>()
+        c.instance::<Repo>(new Repo())
+        c.scoped::<RequestLike>(fn(c: Container) -> RequestLike { return new RequestLike() })
+        return c
+    }
+    // One request's work: a scope with the request in it, the controller, its action.
+    static fn request() -> int {
+        let s = B.root.scope()
+        s.provide::<RequestLike>(new RequestLike())
+        let n = (s.call(s.make::<Home>(), "show", B.extra) as string).length
+        s.dispose()
+        return n
+    }
+}
+
+bench "singleton" { B.n += B.root.make::<Clock>().now() }
+bench "scope" { B.n += B.root.scope() == null ? 0 : 1 }
+bench "autowired, two parameters" { B.n += B.root.make::<Users>().repo.n }
+bench "scoped value again" { B.n += B.scope.make::<RequestLike>().id }
+bench "a request: scope, controller, action" { B.n += B.request() }
+bench "4 threads, 1,000 requests each" {
+    let ts = new Array<Thread>()
+    for (t in 0..4) { ts.push(Thread.spawn(fn() { for (i in 0..1000) { B.request() } })) }
+    for (t in ts) { t.join() }
+}
