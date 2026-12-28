@@ -198,7 +198,11 @@ namespace apogee {
             return self;
         }
         // Adds T to the group `tag` (tagged(tag) makes every member).
-        fn tag<T>(tag: string) -> Container { return self.tagNamed(nameof(T), tag); }
+        // Several at once: tag::<SalesReport>("reports", "exports").
+        fn tag<T>(...tags: string) -> Container {
+            for (t in tags) { self.tagNamed(nameof(T), t); }
+            return self;
+        }
 
         // ── binding by name ────────────────────────────────────────────────────
         fn bindNamed(key: string, f: fn(Container) -> any, lifetime: Lifetime) -> Container {
@@ -325,9 +329,8 @@ namespace apogee {
         }
         // (scope()'s: a child sharing `root`'s bindings.)
         constructor(root: Container) {
-            self.bindings = root.bindings; self.aliases = root.aliases; self.tags = root.tags;
-            self.extenders = root.extenders; self.resolvingHooks = root.resolvingHooks;
-            self.contextual = root.contextual; self.autowired = root.autowired; self.noArgs = root.noArgs; self.callPlans = root.callPlans; self.typeHooks = root.typeHooks; self.lock = root.lock;
+            // (the shared parts are read through top(): copying a dozen references would
+            // count each one up and down for every request, on counters all threads share)
             self.root = root;
             self.scopedValues = null;                             // made by the first scoped value
         }
@@ -445,11 +448,11 @@ namespace apogee {
         }
         private fn construct(b: Binding, given: Array<string>) -> any {
             let cls = b.cls;
-            let path = given == null ? new Array<string>() : given;
-            if (path.contains(cls.name)) { throw new ContainerError("dependency cycle: " + Str.join(path, " -> ") + " -> " + cls.name); }
-            let plan = self.planFor(b, path);
+            if (given != null && given.contains(cls.name)) { throw new ContainerError("dependency cycle: " + Str.join(given, " -> ") + " -> " + cls.name); }
+            let plan = self.planFor(b, given);
             let n = plan.keys.size();
             if (n == 0) { return cls.create(self.top().noArgs); }
+            let path = given == null ? new Array<string>() : given;
             let args = new Array<any>();
             args.reserve(n);
             path.push(cls.name);                     // (a failed build abandons the whole path: no finally needed)
